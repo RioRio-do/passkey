@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Passkey体験</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(to bottom, #e8f5e9, #c8e6c9);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 480px;
+            width: 100%;
+            background: #fff;
+            border-radius: 2px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: #4caf50;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 20px;
+            font-weight: 500;
+            margin-bottom: 5px;
+        }
+
+        .header p {
+            font-size: 13px;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 25px;
+            text-align: center;
+        }
+
+        button {
+            background: #4caf50;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 15px;
+            border-radius: 2px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            font-weight: 500;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin: 10px 0;
+            width: 100%;
+            max-width: 250px;
+        }
+
+        button:hover {
+            background: #45a049;
+        }
+
+        button:active {
+            background: #3d8b40;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .success-section {
+            background: #e8f5e9;
+            padding: 25px;
+            border-radius: 2px;
+            margin-top: 20px;
+            border-left: 3px solid #4caf50;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .success-message {
+            font-size: 18px;
+            color: #2e7d32;
+            font-weight: 500;
+            margin-bottom: 10px;
+        }
+
+        .success-detail {
+            font-size: 13px;
+            color: #2e7d32;
+            line-height: 1.5;
+        }
+
+        .error-message {
+            background: #ffebee;
+            color: #c62828;
+            padding: 12px;
+            border-radius: 2px;
+            margin-top: 15px;
+            font-size: 13px;
+            border-left: 3px solid #f44336;
+        }
+
+        .info-box {
+            background: #fff3e0;
+            padding: 15px;
+            border-radius: 2px;
+            margin-top: 20px;
+            border-left: 3px solid #ff9800;
+        }
+
+        .info-box p {
+            font-size: 13px;
+            color: #e65100;
+            line-height: 1.5;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Passkey体験</h1>
+            <p>生体認証でログインしてみましょう</p>
+        </div>
+
+        <div class="content">
+            <div id="register-screen">
+                <button id="register-btn">Passkeyを登録</button>
+                <div id="register-error" class="error-message hidden"></div>
+                
+                <div class="info-box">
+                    <p>※ このツールは教育目的で作成されています。デバイスの生体認証機能を使用します。</p>
+                </div>
+            </div>
+            
+            <div id="login-screen" class="hidden">
+                <button id="login-btn">Passkeyでログイン</button>
+                <div id="login-error" class="error-message hidden"></div>
+                
+                <div class="info-box">
+                    <p>※ 生体認証（指紋・顔認証など）でログインできます。</p>
+                </div>
+            </div>
+            
+            <div id="success-screen" class="hidden">
+                <div class="success-section">
+                    <div class="success-message">ログイン完了！</div>
+                    <div class="success-detail">Passkeyでの認証に成功しました。パスワードなしで安全にログインできました。</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Base64URL エンコード/デコード関数
+        function bufferToBase64URL(buffer) {
+            const bytes = new Uint8Array(buffer);
+            let str = '';
+            bytes.forEach(b => str += String.fromCharCode(b));
+            return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+        }
+
+        function base64URLToBuffer(base64URL) {
+            const base64 = base64URL.replace(/-/g, '+').replace(/_/g, '/');
+            const padLen = (4 - (base64.length % 4)) % 4;
+            const padded = base64 + '='.repeat(padLen);
+            const str = atob(padded);
+            const bytes = new Uint8Array(str.length);
+            for (let i = 0; i < str.length; i++) {
+                bytes[i] = str.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        const registerBtn = document.getElementById('register-btn');
+        const loginBtn = document.getElementById('login-btn');
+        const registerScreen = document.getElementById('register-screen');
+        const loginScreen = document.getElementById('login-screen');
+        const successScreen = document.getElementById('success-screen');
+        const registerError = document.getElementById('register-error');
+        const loginError = document.getElementById('login-error');
+
+        // Passkey登録
+        registerBtn.addEventListener('click', async () => {
+            try {
+                registerError.classList.add('hidden');
+                registerBtn.disabled = true;
+
+                // チャレンジ生成
+                const challenge = new Uint8Array(32);
+                crypto.getRandomValues(challenge);
+
+                // ユーザーID生成
+                const userId = new Uint8Array(16);
+                crypto.getRandomValues(userId);
+
+                const publicKeyOptions = {
+                    challenge: challenge,
+                    rp: {
+                        name: "Passkey体験アプリ",
+                        id: window.location.hostname
+                    },
+                    user: {
+                        id: userId,
+                        name: "demo-user@example.com",
+                        displayName: "デモユーザー"
+                    },
+                    pubKeyCredParams: [
+                        { alg: -7, type: "public-key" },  // ES256
+                        { alg: -257, type: "public-key" } // RS256
+                    ],
+                    authenticatorSelection: {
+                        authenticatorAttachment: "platform",
+                        requireResidentKey: true,
+                        residentKey: "required",
+                        userVerification: "required"
+                    },
+                    timeout: 60000,
+                    attestation: "none"
+                };
+
+                const credential = await navigator.credentials.create({
+                    publicKey: publicKeyOptions
+                });
+
+                // 認証情報を保存
+                const credentialData = {
+                    id: credential.id,
+                    rawId: bufferToBase64URL(credential.rawId),
+                    type: credential.type
+                };
+                localStorage.setItem('passkeyCredential', JSON.stringify(credentialData));
+
+                // 画面切り替え
+                registerScreen.classList.add('hidden');
+                loginScreen.classList.remove('hidden');
+                
+            } catch (error) {
+                console.error('Passkey登録エラー:', error);
+                registerError.textContent = `エラー: ${error.message}`;
+                registerError.classList.remove('hidden');
+                registerBtn.disabled = false;
+            }
+        });
+
+        // Passkeyログイン
+        loginBtn.addEventListener('click', async () => {
+            try {
+                loginError.classList.add('hidden');
+                loginBtn.disabled = true;
+
+                const savedCred = localStorage.getItem('passkeyCredential');
+                if (!savedCred) {
+                    throw new Error('登録されたPasskeyが見つかりません');
+                }
+
+                const credData = JSON.parse(savedCred);
+
+                // チャレンジ生成
+                const challenge = new Uint8Array(32);
+                crypto.getRandomValues(challenge);
+
+                const publicKeyOptions = {
+                    challenge: challenge,
+                    rpId: window.location.hostname,
+                    allowCredentials: [{
+                        id: base64URLToBuffer(credData.rawId),
+                        type: 'public-key',
+                        transports: ['internal']
+                    }],
+                    userVerification: "required",
+                    timeout: 60000
+                };
+
+                const assertion = await navigator.credentials.get({
+                    publicKey: publicKeyOptions
+                });
+
+                // ログイン成功
+                loginScreen.classList.add('hidden');
+                successScreen.classList.remove('hidden');
+
+            } catch (error) {
+                console.error('Passkeyログインエラー:', error);
+                loginError.textContent = `エラー: ${error.message}`;
+                loginError.classList.remove('hidden');
+                loginBtn.disabled = false;
+            }
+        });
+
+        // ページ読み込み時にすでに登録済みかチェック
+        window.addEventListener('load', () => {
+            const savedCred = localStorage.getItem('passkeyCredential');
+            if (savedCred) {
+                registerScreen.classList.add('hidden');
+                loginScreen.classList.remove('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
